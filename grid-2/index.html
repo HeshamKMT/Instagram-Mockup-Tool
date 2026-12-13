@@ -42,6 +42,14 @@ h1{font-size:22px;margin:0}
 .lb img{max-width:100%;max-height:calc(100% - 64px);object-fit:contain;border-radius:6px}
 .lb .nav{display:flex;gap:10px;align-items:center;color:#fff;font-size:14px;font-variant-numeric:tabular-nums}
 .lb button{font:inherit;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 16px;cursor:pointer}
+.tile .multi{position:absolute;top:8px;right:8px;width:22px;height:22px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));pointer-events:none}
+.lbstage{position:relative;display:flex;align-items:center;justify-content:center;max-width:100%;min-height:0}
+.lb .lbstage img{max-height:calc(100vh - 170px)}
+.lb .sl{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#111;font:700 22px/40px system-ui,sans-serif;padding:0}
+.lb .sl.prev{right:8px}.lb .sl.next{left:8px}
+.dots{display:flex;gap:6px;justify-content:center;min-height:8px}
+.dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.35)}
+.dots i.on{background:#fff}
 @media (max-width:520px){.profile{gap:16px}.avatar{width:68px;height:68px;font-size:24px}h1{font-size:19px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -86,27 +94,32 @@ h1{font-size:22px;margin:0}
     </div>
   </main>
   <div class="lb" id="lb" hidden>
-    <img id="lbImg" alt="">
+    <div class="lbstage"><img id="lbImg" alt=""><button type="button" class="sl prev" id="slPrev" aria-label="الصورة السابقة">‹</button><button type="button" class="sl next" id="slNext" aria-label="الصورة التالية">›</button></div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
     <div class="nav"><button type="button" id="lbPrev">السابق</button><span id="lbPos"></span><button type="button" id="lbNext">التالي</button><button type="button" id="lbClose">إغلاق</button></div>
   </div>
 <script>
 (function(){
   var grid=document.getElementById('grid'), tiles=[].slice.call(grid.querySelectorAll('.tile'));
-  var srcs=tiles.map(function(t){return t.querySelector('img').getAttribute('src')});
+  var posts=tiles.map(function(t){var s=[];try{s=JSON.parse(t.getAttribute('data-slides')||'[]')}catch(e){} return [t.querySelector('img').getAttribute('src')].concat(s)});
+  var sl=0, dots=document.getElementById('dots');
   function setRatio(r){grid.style.setProperty('--ratio',r);[].forEach.call(document.querySelectorAll('#ratioSeg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.r===r))});}
   setRatio('4/5');
   [].forEach.call(document.querySelectorAll('#ratioSeg button'),function(b){b.onclick=function(){setRatio(b.dataset.r)}});
   var lb=document.getElementById('lb'), img=document.getElementById('lbImg'), pos=document.getElementById('lbPos'), cur=0, last=null;
-  function open(i){cur=(i+srcs.length)%srcs.length; img.src=srcs[cur]; pos.textContent=(cur+1)+' / '+srcs.length; if(lb.hidden){last=document.activeElement; lb.hidden=false; document.getElementById('lbClose').focus();}}
+  function show(){var F=posts[cur]; img.src=F[sl]; pos.textContent=(cur+1)+' / '+posts.length+(F.length>1?' · صورة '+(sl+1)+' من '+F.length:''); document.getElementById('slPrev').hidden=sl<=0; document.getElementById('slNext').hidden=sl>=F.length-1; dots.innerHTML=F.length>1?F.map(function(_,k){return '<i'+(k===sl?' class="on"':'')+'></i>'}).join(''):'';}
+  function open(i,k){cur=(i+posts.length)%posts.length; sl=k||0; show(); if(lb.hidden){last=document.activeElement; lb.hidden=false; document.getElementById('lbClose').focus();}}
+  function step(d){var F=posts[cur]; if(sl+d>=0&&sl+d<F.length){sl+=d; show();} else if(d>0) open(cur+1); else {var p=(cur-1+posts.length)%posts.length; open(p,posts[p].length-1);}}
+  document.getElementById('slNext').onclick=function(){step(1)}; document.getElementById('slPrev').onclick=function(){step(-1)};
   function close(){lb.hidden=true; if(last) last.focus();}
   tiles.forEach(function(t,i){t.onclick=function(){open(i)}});
   document.getElementById('lbNext').onclick=function(){open(cur+1)};
   document.getElementById('lbPrev').onclick=function(){open(cur-1)};
   document.getElementById('lbClose').onclick=close;
   lb.addEventListener('click',function(e){if(e.target===lb)close()});
-  document.addEventListener('keydown',function(e){if(lb.hidden)return; if(e.key==='Escape')close(); if(e.key==='ArrowLeft')open(cur+1); if(e.key==='ArrowRight')open(cur-1);});
+  document.addEventListener('keydown',function(e){if(lb.hidden)return; if(e.key==='Escape')close(); if(e.key==='ArrowLeft')step(1); if(e.key==='ArrowRight')step(-1);});
   var x0=null; lb.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
-  lb.addEventListener('touchend',function(e){if(x0===null)return; var dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) open(cur+(dx>0?1:-1)); x0=null;});
+  lb.addEventListener('touchend',function(e){if(x0===null)return; var dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) step(dx>0?1:-1); x0=null;});
 })();
 </script>
 </body>
